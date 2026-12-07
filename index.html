@@ -937,6 +937,19 @@ const CATEGORIES_RENOMMEES = { 'Boulangerie': 'Goûter' };
 let recipes = [];
 let currentId = null;
 let currentServings = {};
+// Le nombre de portions affiché est retenu le temps de la session, avec le
+// rendement de référence qui avait cours. Si ce rendement change (recette
+// modifiée, mise à jour depuis GitHub), l'affichage repart de la nouvelle
+// valeur au lieu de garder l'ancienne.
+let baseServingsVue = {};
+function portionsAffichees(r){
+  const base = r.servingsBase || 1;
+  if(!currentServings[r.id] || baseServingsVue[r.id] !== base){
+    currentServings[r.id] = base;
+    baseServingsVue[r.id] = base;
+  }
+  return currentServings[r.id];
+}
 let activeCategory = null;        // aucun type retenu : tout s'affiche
 let editingParts = [];
 let editModifie = false;                // saisie en cours non enregistrée
@@ -1669,7 +1682,7 @@ function texteRecette(r, sv, ratio){
 // Envoi ordinaire : la recette à lire, le schéma à regarder.
 window.shareRecipe=async function(id){
   const r = recipes.find(x=>x.id===id);
-  const sv = currentServings[id] || r.servingsBase;
+  const sv = portionsAffichees(r);
   const ratio = (r.servingsBase && r.servingsBase>0) ? sv/r.servingsBase : 1;
   const texte = texteRecette(r, sv, ratio);
   let png = null;
@@ -1941,7 +1954,7 @@ function updateCartBadge(){
 window.addToShoppingList=function(id){
   const r = recipes.find(x=>x.id===id);
   if(!r) return;
-  const sv = currentServings[id] || r.servingsBase;
+  const sv = portionsAffichees(r);
   const ratio = (r.servingsBase && r.servingsBase>0) ? sv/r.servingsBase : 1;
   const items = [];
   (r.parts||[]).forEach(p=>(p.ingredients||[]).forEach(i=>items.push(scaleIngredient(i,ratio))));
@@ -3192,7 +3205,7 @@ window.openDetail=function(id){
   schemaEditId = null; schemaEditNodes = null;   // toute correction en cours est abandonnée
   const r = recipes.find(x=>x.id===id);
   if(!r) return;
-  currentServings[id] = currentServings[id] || r.servingsBase || 1;
+  portionsAffichees(r);
   document.getElementById('detail-title').textContent = r.title;
   const bm = document.getElementById('btn-modifier-recette');
   if(bm) bm.style.display = modeModif ? '' : 'none';
@@ -3209,7 +3222,7 @@ function renderDetail(r){
     // cela, on croit avoir tout repris alors qu'on n'a repris qu'une moitié.
     bm.textContent = (detailView === 'schema' && !estListeSeule(r)) ? '✎ Schéma' : '✎ Texte';
   }
-  const sv = currentServings[r.id];
+  const sv = portionsAffichees(r);
   const ratio = (r.servingsBase && r.servingsBase>0) ? sv/r.servingsBase : 1;
   const noel = estNoel(r);
   document.getElementById('detail-overlay').classList.toggle('noel', noel);
@@ -4153,7 +4166,7 @@ function drawSchemaConnectors(){
 window.addEventListener('resize', ()=>{ if(document.getElementById('schema-wrap')) drawSchemaConnectors(); });
 window.changeServings=function(sens, pas, leger){
   const r = recipes.find(x=>x.id===currentId); if(!r) return;
-  const v = currentServings[currentId] || r.servingsBase || 1;
+  const v = portionsAffichees(r);
   const n = Math.max(1, prochaineValeur(v, sens, pas || 1));
   if(n === currentServings[currentId]) return;
   currentServings[currentId] = n;
